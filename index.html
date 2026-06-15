@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5b76d">
+  <title>Luma · 屏幕台灯</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --light: #ffd9a1;
+      --light-rgb: 255, 217, 161;
+      --brightness: 0.82;
+      --panel: rgba(22, 19, 18, 0.72);
+      --muted: rgba(255, 255, 255, 0.58);
+      --border: rgba(255, 255, 255, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #fff;
+      background: #0d0d0e;
+    }
+
+    button, input { font: inherit; }
+
+    button { color: inherit; }
+
+    .lamp {
+      position: relative;
+      display: grid;
+      min-height: 100vh;
+      place-items: center;
+      isolation: isolate;
+      background: #0d0d0e;
+      transition: background 500ms ease;
+    }
+
+    .light-field {
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(var(--light-rgb), 1) 0%, rgba(var(--light-rgb), .98) 28%, rgba(var(--light-rgb), .78) 72%, rgba(var(--light-rgb), .5) 100%),
+        var(--light);
+      opacity: var(--brightness);
+      transition: opacity 350ms ease, background 500ms ease;
+    }
+
+    .light-field::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 18%, rgba(255,255,255,.34), transparent 40%);
+      mix-blend-mode: soft-light;
+    }
+
+    .lamp.is-off .light-field { opacity: 0; }
+
+    .topbar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 32px;
+      transition: opacity 250ms ease;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      text-shadow: 0 1px 12px rgba(0,0,0,.2);
+    }
+
+    .brand-mark {
+      width: 11px;
+      height: 11px;
+      border: 2px solid currentColor;
+      border-radius: 50%;
+      box-shadow: 0 0 18px rgba(255,255,255,.8);
+    }
+
+    .icon-button {
+      display: inline-grid;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 50%;
+      background: rgba(20,16,14,.18);
+      backdrop-filter: blur(12px);
+      cursor: pointer;
+      transition: transform 160ms ease, background 160ms ease;
+    }
+
+    .icon-button:hover { transform: translateY(-2px); background: rgba(20,16,14,.3); }
+    .icon-button:active { transform: translateY(0) scale(.96); }
+    .icon-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+
+    .status {
+      position: absolute;
+      top: 22%;
+      left: 50%;
+      text-align: center;
+      transform: translateX(-50%);
+      transition: opacity 250ms ease, transform 250ms ease;
+      pointer-events: none;
+    }
+
+    .status strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: clamp(28px, 5vw, 64px);
+      font-weight: 300;
+      letter-spacing: -.04em;
+      text-shadow: 0 2px 30px rgba(0,0,0,.12);
+    }
+
+    .status span {
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      opacity: .66;
+    }
+
+    .lamp.is-off .status { opacity: .28; }
+
+    .controls {
+      position: absolute;
+      left: 50%;
+      bottom: clamp(18px, 5vh, 54px);
+      width: min(700px, calc(100vw - 32px));
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      background: var(--panel);
+      box-shadow: 0 24px 70px rgba(0,0,0,.25);
+      backdrop-filter: blur(24px) saturate(125%);
+      transform: translateX(-50%);
+      transition: opacity 250ms ease, transform 250ms ease;
+    }
+
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .preset {
+      padding: 10px 8px;
+      border: 1px solid transparent;
+      border-radius: 13px;
+      background: rgba(255,255,255,.06);
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+    }
+
+    .preset:hover { background: rgba(255,255,255,.11); transform: translateY(-1px); }
+    .preset.active { border-color: rgba(255,255,255,.38); background: rgba(255,255,255,.15); }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px 24px;
+    }
+
+    .control { min-width: 0; }
+
+    .control-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .control-value {
+      color: rgba(255,255,255,.9);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      margin: 8px 0;
+      border-radius: 10px;
+      outline: none;
+      appearance: none;
+      background: rgba(255,255,255,.16);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255,255,255,.85);
+      border-radius: 50%;
+      appearance: none;
+      background: #fff;
+      box-shadow: 0 2px 10px rgba(0,0,0,.3);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255,255,255,.85);
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 10px rgba(0,0,0,.3);
+    }
+
+    #temperature {
+      background: linear-gradient(90deg, #ff8b3d, #ffd59c, #fff5df, #d9eaff, #9dc7ff);
+    }
+
+    #hue {
+      background: linear-gradient(90deg, #ff6767, #ffe66d, #77e98c, #75d8ef, #8185ff, #e778ed, #ff6767);
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .hint { color: var(--muted); font-size: 11px; }
+    .hint kbd { color: rgba(255,255,255,.9); font-family: inherit; }
+
+    .power-button {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 999px;
+      background: #fff;
+      color: #171515;
+      font-size: 12px;
+      font-weight: 750;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0,0,0,.22);
+      transition: transform 160ms ease, opacity 160ms ease;
+    }
+
+    .power-button:hover { transform: translateY(-1px); }
+    .power-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+    .lamp.is-off .power-button { background: rgba(255,255,255,.14); color: #fff; box-shadow: none; }
+
+    .toast {
+      position: fixed;
+      top: 82px;
+      left: 50%;
+      padding: 8px 13px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 999px;
+      background: rgba(12,12,13,.75);
+      font-size: 11px;
+      opacity: 0;
+      transform: translate(-50%, -8px);
+      transition: opacity 180ms ease, transform 180ms ease;
+      pointer-events: none;
+    }
+
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .lamp.focus-mode .topbar,
+    .lamp.focus-mode .status,
+    .lamp.focus-mode .controls { opacity: 0; pointer-events: none; }
+
+    .lamp.focus-mode { cursor: none; }
+
+    @media (max-width: 620px) {
+      .topbar { padding: 18px 20px; }
+      .status { top: 18%; }
+      .controls { bottom: 12px; padding: 14px; border-radius: 22px; }
+      .preset-row { gap: 6px; overflow-x: auto; grid-template-columns: repeat(5, minmax(74px, 1fr)); }
+      .control-grid { grid-template-columns: 1fr; gap: 12px; }
+      .actions { margin-top: 12px; padding-top: 12px; }
+      .hint { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="lamp" id="lamp">
+    <div class="light-field" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span>Luma Screen Lamp</div>
+      <button class="icon-button" id="fullscreenButton" type="button" aria-label="进入全屏" title="进入全屏 (F)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
+      </button>
+    </header>
+
+    <div class="status" aria-live="polite">
+      <strong id="statusTitle">阅读</strong>
+      <span id="statusText">4200K · 82%</span>
+    </div>
+
+    <section class="controls" aria-label="灯光控制面板">
+      <div class="preset-row" role="group" aria-label="灯光预设">
+        <button class="preset" type="button" data-name="烛光" data-temp="2400" data-brightness="36">烛光</button>
+        <button class="preset active" type="button" data-name="阅读" data-temp="4200" data-brightness="82">阅读</button>
+        <button class="preset" type="button" data-name="日光" data-temp="5600" data-brightness="100">日光</button>
+        <button class="preset" type="button" data-name="夜灯" data-temp="2900" data-brightness="18">夜灯</button>
+        <button class="preset" type="button" data-name="氛围" data-hue="275" data-brightness="54">氛围</button>
+      </div>
+
+      <div class="control-grid">
+        <label class="control">
+          <span class="control-head"><span>亮度</span><span class="control-value" id="brightnessValue">82%</span></span>
+          <input id="brightness" type="range" min="5" max="100" value="82" aria-label="亮度">
+        </label>
+
+        <label class="control">
+          <span class="control-head"><span>色温</span><span class="control-value" id="temperatureValue">4200K</span></span>
+          <input id="temperature" type="range" min="2200" max="6500" step="50" value="4200" aria-label="色温">
+        </label>
+
+        <label class="control">
+          <span class="control-head"><span>色彩</span><span class="control-value" id="hueValue">自然光</span></span>
+          <input id="hue" type="range" min="0" max="360" value="35" aria-label="色相">
+        </label>
+
+        <label class="control">
+          <span class="control-head"><span>色彩浓度</span><span class="control-value" id="saturationValue">0%</span></span>
+          <input id="saturation" type="range" min="0" max="100" value="0" aria-label="色彩浓度">
+        </label>
+      </div>
+
+      <div class="actions">
+        <span class="hint"><kbd>F</kbd> 全屏 · <kbd>空格</kbd> 开关 · 双击隐藏面板</span>
+        <button class="power-button" id="powerButton" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.4 5.5a8 8 0 1 0 11.2 0"/></svg>
+          <span>关闭灯光</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" role="status"></div>
+  </main>
+
+  <script>
+    const lamp = document.querySelector('#lamp');
+    const root = document.documentElement;
+    const brightness = document.querySelector('#brightness');
+    const temperature = document.querySelector('#temperature');
+    const hue = document.querySelector('#hue');
+    const saturation = document.querySelector('#saturation');
+    const powerButton = document.querySelector('#powerButton');
+    const fullscreenButton = document.querySelector('#fullscreenButton');
+    const statusTitle = document.querySelector('#statusTitle');
+    const statusText = document.querySelector('#statusText');
+    const toast = document.querySelector('#toast');
+    let isOn = true;
+    let wakeLock = null;
+    let toastTimer;
+
+    function kelvinToRgb(kelvin) {
+      const temp = kelvin / 100;
+      let red;
+      let green;
+      let blue;
+
+      if (temp <= 66) {
+        red = 255;
+        green = 99.4708025861 * Math.log(temp) - 161.1195681661;
+        blue = temp <= 19 ? 0 : 138.5177312231 * Math.log(temp - 10) - 305.0447927307;
+      } else {
+        red = 329.698727446 * Math.pow(temp - 60, -0.1332047592);
+        green = 288.1221695283 * Math.pow(temp - 60, -0.0755148492);
+        blue = 255;
+      }
+
+      return [red, green, blue].map(value => Math.max(0, Math.min(255, Math.round(value))));
+    }
+
+    function hslToRgb(h, s, l) {
+      s /= 100;
+      l /= 100;
+      const chroma = (1 - Math.abs(2 * l - 1)) * s;
+      const x = chroma * (1 - Math.abs((h / 60) % 2 - 1));
+      const m = l - chroma / 2;
+      const segments = [[chroma,x,0],[x,chroma,0],[0,chroma,x],[0,x,chroma],[x,0,chroma],[chroma,0,x]];
+      return segments[Math.floor(h / 60) % 6].map(value => Math.round((value + m) * 255));
+    }
+
+    function updateLight(customName) {
+      const lightness = Number(saturation.value) > 0 ? 74 : 82;
+      const rgb = Number(saturation.value) > 0
+        ? hslToRgb(Number(hue.value), Number(saturation.value) * .72, lightness)
+        : kelvinToRgb(Number(temperature.value));
+      const hex = `#${rgb.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+
+      root.style.setProperty('--light', hex);
+      root.style.setProperty('--light-rgb', rgb.join(', '));
+      root.style.setProperty('--brightness', Number(brightness.value) / 100);
+      document.querySelector('meta[name="theme-color"]').content = hex;
+
+      document.querySelector('#brightnessValue').textContent = `${brightness.value}%`;
+      document.querySelector('#temperatureValue').textContent = `${temperature.value}K`;
+      document.querySelector('#saturationValue').textContent = `${saturation.value}%`;
+      document.querySelector('#hueValue').textContent = Number(saturation.value) === 0 ? '自然光' : `${hue.value}°`;
+      statusText.textContent = Number(saturation.value) === 0
+        ? `${temperature.value}K · ${brightness.value}%`
+        : `H${hue.value} · ${brightness.value}%`;
+      if (customName) statusTitle.textContent = customName;
+
+      localStorage.setItem('luma-settings', JSON.stringify({
+        brightness: brightness.value,
+        temperature: temperature.value,
+        hue: hue.value,
+        saturation: saturation.value
+      }));
+    }
+
+    function clearPreset() {
+      document.querySelectorAll('.preset').forEach(button => button.classList.remove('active'));
+      statusTitle.textContent = '自定义';
+    }
+
+    function showToast(message) {
+      clearTimeout(toastTimer);
+      toast.textContent = message;
+      toast.classList.add('show');
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+    }
+
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator) || !isOn || document.visibilityState !== 'visible') return;
+      try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) { wakeLock = null; }
+    }
+
+    async function togglePower() {
+      isOn = !isOn;
+      lamp.classList.toggle('is-off', !isOn);
+      powerButton.setAttribute('aria-pressed', String(isOn));
+      powerButton.querySelector('span').textContent = isOn ? '关闭灯光' : '打开灯光';
+      statusTitle.textContent = isOn ? (document.querySelector('.preset.active')?.dataset.name || '自定义') : '已关闭';
+      if (isOn) await requestWakeLock();
+      else if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          await requestWakeLock();
+          showToast('已进入全屏，按 Esc 退出');
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (_) {
+        showToast('当前浏览器未允许全屏');
+      }
+    }
+
+    [brightness, temperature, hue, saturation].forEach(input => {
+      input.addEventListener('input', () => {
+        clearPreset();
+        if (input === temperature) saturation.value = 0;
+        if (input === hue && Number(saturation.value) === 0) saturation.value = 55;
+        updateLight();
+      });
+    });
+
+    document.querySelectorAll('.preset').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.preset').forEach(item => item.classList.remove('active'));
+        button.classList.add('active');
+        brightness.value = button.dataset.brightness;
+        if (button.dataset.temp) {
+          temperature.value = button.dataset.temp;
+          saturation.value = 0;
+        } else {
+          hue.value = button.dataset.hue;
+          saturation.value = 58;
+        }
+        if (!isOn) togglePower();
+        updateLight(button.dataset.name);
+      });
+    });
+
+    powerButton.addEventListener('click', togglePower);
+    fullscreenButton.addEventListener('click', toggleFullscreen);
+    lamp.addEventListener('dblclick', event => {
+      if (!event.target.closest('.controls, button, input')) lamp.classList.toggle('focus-mode');
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.target.matches('input')) return;
+      if (event.code === 'Space') { event.preventDefault(); togglePower(); }
+      if (event.key.toLowerCase() === 'f') toggleFullscreen();
+      if (event.key === 'Escape') lamp.classList.remove('focus-mode');
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      fullscreenButton.setAttribute('aria-label', document.fullscreenElement ? '退出全屏' : '进入全屏');
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    });
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('luma-settings'));
+      if (saved) {
+        brightness.value = saved.brightness ?? brightness.value;
+        temperature.value = saved.temperature ?? temperature.value;
+        hue.value = saved.hue ?? hue.value;
+        saturation.value = saved.saturation ?? saturation.value;
+        clearPreset();
+      }
+    } catch (_) {}
+
+    updateLight(statusTitle.textContent);
+    requestWakeLock();
+  </script>
+</body>
+</html>
